@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Jarvis MVP 🤖 (Multi-Sessions)</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 18px; }
+      #chat { white-space: pre-wrap; border:1px solid #ccc; padding:10px; width:680px; height:420px; overflow-y:auto; }
+      #controls { margin-top: 12px; }
+    </style>
+  </head>
+  <body>
+    <h1>Jarvis MVP 🤖 (Local Ollama)</h1>
+
+    <div id="top">
+      <button id="newSessionBtn">New Session</button>
+      <span style="margin-left:12px"><b>Session:</b> <span id="sessionId">None</span></span>
+    </div>
+
+    <div id="controls">
+      <textarea id="input" rows="3" cols="80" placeholder="Type your message..."></textarea><br>
+      <button id="sendBtn" disabled>Send</button>
+      <button id="clearBtn" disabled>Clear Memory</button>
+    </div>
+
+    <h2>Conversation:</h2>
+    <div id="chat"></div>
+
+    <script>
+      let sessionId = null;
+
+      async function newSession() {
+        const res = await fetch('http://127.0.0.1:8000/api/new_session', { method: 'POST' });
+        const data = await res.json();
+        sessionId = data.session_id;
+        document.getElementById('sessionId').innerText = sessionId;
+        document.getElementById('sendBtn').disabled = false;
+        document.getElementById('clearBtn').disabled = false;
+        document.getElementById('chat').innerText = '';
+      }
+
+      async function sendMessage() {
+        const userMsg = document.getElementById('input').value;
+        if(!userMsg) return;
+        append('You: ' + userMsg, 'user');
+        const res = await fetch('http://127.0.0.1:8000/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: sessionId, message: userMsg })
+        });
+        const data = await res.json();
+        document.getElementById('input').value = '';
+        append('Jarvis: ' + (data.response || '[no reply]'), 'assistant');
+      }
+
+      async function clearMemory() {
+        if(!sessionId) return;
+        await fetch('http://127.0.0.1:8000/api/clear', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ session_id: sessionId })
+        });
+        document.getElementById('chat').innerText = '';
+      }
+
+      function append(text, who='') {
+        const chat = document.getElementById('chat');
+        const div = document.createElement('div');
+        div.style.padding = '6px';
+        div.style.marginBottom = '6px';
+        div.style.borderRadius = '6px';
+        div.style.background = who === 'user' ? '#eef' : '#efe';
+        div.textContent = text;
+        chat.appendChild(div);
+        chat.scrollTop = chat.scrollHeight;
+      }
+
+      document.getElementById('newSessionBtn').addEventListener('click', newSession);
+      document.getElementById('sendBtn').addEventListener('click', sendMessage);
+      document.getElementById('clearBtn').addEventListener('click', clearMemory);
+
+      // ping main
+      if(window.electronAPI) window.electronAPI.ping().then(r => console.log('ping', r));
+    </script>
+  </body>
+</html>
